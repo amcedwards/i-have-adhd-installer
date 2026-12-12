@@ -53,3 +53,7 @@ An in-session upgrade lasts until the container is rebuilt. To keep it, change `
 - `I_HAVE_ADHD_REPO`: upstream URL
 - `I_HAVE_ADHD_STRICT=1`: exit nonzero when install fails
 - `I_HAVE_ADHD_CHECK_TTL`: seconds between upstream checks (default 86400)
+
+## Mods
+
+`mods/adhd-indicator` is a Claude Code mod that shows when ADHD mode is on (desktop gutter chip, terminal status line). See its README.
