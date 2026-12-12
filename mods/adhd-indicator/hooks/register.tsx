@@ -1,0 +1,63 @@
+import type { Register } from 'claude-code'
+
+const FLAG = '/root/.claude/.i-have-adhd-always'
+const LABEL = 'ADHD mode'
+
+export const register: Register = on => {
+  let isOnForSession = true
+
+  on('prompt.submit', ($, e, next) => {
+    const text = e.text.trim().toLowerCase()
+
+    if (text === 'stop adhd mode' || text === 'normal mode') {
+      isOnForSession = false
+    }
+
+    return next(e)
+  })
+
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    let hasFlag = false
+
+    try {
+      await $.fs.stat(FLAG)
+      hasFlag = true
+    } catch {
+      hasFlag = false
+    }
+
+    if (!hasFlag || !isOnForSession || e.props.isManaged) {
+      return next(e)
+    }
+
+    const text = e.props.text
+    const joined = text ? `${text} · ${LABEL}` : LABEL
+
+    return next({ ...e, props: { ...e.props, text: joined } })
+  })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    let hasFlag = false
+
+    try {
+      await $.fs.stat(FLAG)
+      hasFlag = true
+    } catch {
+      hasFlag = false
+    }
+
+    if (!hasFlag || !isOnForSession || e.props.maxColumns < 9) {
+      return next(e)
+    }
+
+    const { Box, Text } = $.ui.resolve(e)
+
+    return (
+      <Box backgroundColor="#27345a" paddingX={1} alignItems="center" marginBottom={0.2}>
+        <Text color="#8db4ff" weight="semibold">
+          {'\u26A1 ADHD'}
+        </Text>
+      </Box>
+    )
+  })
+}
