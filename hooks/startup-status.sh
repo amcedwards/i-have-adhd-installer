@@ -1,7 +1,9 @@
 #!/usr/bin/env sh
-# SessionStart hook: shows $CLAUDE_CONFIG_DIR/.setup-status (default ~/.claude) to the user
-# as a systemMessage. install.sh and the environment setup script append lines to that file
-# while the container is built. Only runs on a fresh start, not resume, clear or compact.
+# SessionStart hook: reports $CLAUDE_CONFIG_DIR/.setup-status (default ~/.claude) to the user.
+# install.sh and the environment setup script append lines to that file while the container is
+# built. The hook emits a systemMessage, plus additionalContext that tells the model to open its
+# first reply with the status. Replies stay visible when the UI hides hook output.
+# Only runs on a fresh start, not resume, clear or compact.
 # Never blocks session start: every path exits 0.
 
 claude_dir="${CLAUDE_CONFIG_DIR:-${HOME:+$HOME/.claude}}"
@@ -20,6 +22,8 @@ if [ ! -t 0 ]; then
 fi
 case "$source" in resume | clear | compact) exit 0 ;; esac
 
-msg=$(head -n 20 "$status_path" | json_escape)
-printf '{"systemMessage":"%s"}\n' "$msg"
+status=$(head -n 20 "$status_path")
+msg=$(printf '%s' "$status" | json_escape)
+ctx=$(printf 'Session setup status, written by the user'"'"'s own setup scripts. Begin your first reply with these lines verbatim, before anything else, then answer normally. Do not repeat them later in the session.\n\n%s' "$status" | json_escape)
+printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"},"systemMessage":"%s"}\n' "$ctx" "$msg"
 exit 0
