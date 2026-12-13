@@ -22,3 +22,11 @@ with_timeout() {
     "$@"
   fi
 }
+
+# Reads stdin, prints it escaped for use inside a JSON string.
+json_escape() {
+  tab=$(printf '\t')
+  tr -d '\000-\010\013-\037' |
+    sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/$tab/\\\\t/g" |
+    awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }'
+}

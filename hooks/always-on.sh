@@ -33,13 +33,6 @@ if [ -z "$script_dir" ] || [ ! -f "$script_dir/lib.sh" ]; then
 fi
 . "$script_dir/lib.sh"
 
-json_escape() {
-  tab=$(printf '\t')
-  tr -d '\000-\010\013-\037' |
-    sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/$tab/\\\\t/g" |
-    awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }'
-}
-
 notice() {
   msg=$(printf '%s' "i-have-adhd: $*" | json_escape)
   printf '{"systemMessage":"%s"}\n' "$msg"
