@@ -1,7 +1,13 @@
 import type { Register } from 'claude-code'
 
-const FLAG = '/root/.claude/.i-have-adhd-always'
+const FLAG_NAME = '.i-have-adhd-always'
 const LABEL = 'ADHD mode'
+
+// Same lookup the installer and the hook use: $CLAUDE_CONFIG_DIR, else ~/.claude.
+async function flagPath($: any): Promise<string> {
+  const dir = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${(await $.env.get('HOME')) ?? ''}/.claude`
+  return `${dir}/${FLAG_NAME}`
+}
 
 export const register: Register = on => {
   let isOnForSession = true
@@ -20,7 +26,7 @@ export const register: Register = on => {
     let hasFlag = false
 
     try {
-      await $.fs.stat(FLAG)
+      await $.fs.stat(await flagPath($))
       hasFlag = true
     } catch {
       hasFlag = false
@@ -40,7 +46,7 @@ export const register: Register = on => {
     let hasFlag = false
 
     try {
-      await $.fs.stat(FLAG)
+      await $.fs.stat(await flagPath($))
       hasFlag = true
     } catch {
       hasFlag = false
