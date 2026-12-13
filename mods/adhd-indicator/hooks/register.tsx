@@ -14,31 +14,33 @@ async function flagPath($: any): Promise<string | null> {
   return home ? `${home}/.claude/${FLAG_NAME}` : null
 }
 
-export const register: Register = on => {
-  let isOnForSession = true
-  let cache = { at: 0, value: false }
+let isOnForSession = true
+let cache = { at: 0, value: false }
 
-  // True while the flag file exists and the user has not turned the mode off.
-  // The file check is cached so a render does not hit the disk every time.
-  async function isActive($: any): Promise<boolean> {
-    if (!isOnForSession) return false
+// True while the flag file exists and the user has not turned the mode off.
+// The file check is cached so a render does not hit the disk every time.
+// Top level on purpose: the engine only follows `$` into top-level functions.
+async function isActive($: any): Promise<boolean> {
+  if (!isOnForSession) return false
 
-    const now = Date.now()
-    if (now - cache.at < CACHE_MS) return cache.value
+  const now = Date.now()
+  if (now - cache.at < CACHE_MS) return cache.value
 
-    let value = false
-    try {
-      const path = await flagPath($)
-      if (path) {
-        await $.fs.stat(path)
-        value = true
-      }
-    } catch {
-      value = false
+  let value = false
+  try {
+    const path = await flagPath($)
+    if (path) {
+      await $.fs.stat(path)
+      value = true
     }
-    cache = { at: now, value }
-    return value
+  } catch {
+    value = false
   }
+  cache = { at: now, value }
+  return value
+}
+
+export const register: Register = on => {
 
   on('prompt.submit', ($, e, next) => {
     if (STOP.test(e.text)) isOnForSession = false
