@@ -44,8 +44,14 @@ fi
 . "$SRC_DIR/hooks/lib.sh"
 export GIT_LFS_SKIP_SMUDGE=1 GIT_TERMINAL_PROMPT=0
 
+# One line per event, shown to the user at session start by hooks/startup-status.sh.
+status() {
+  { mkdir -p "$C" && printf '%s\n' "$*" >>"$C/.setup-status"; } 2>/dev/null || true
+}
+
 err() {
   printf 'i-have-adhd install: %s\n' "$*" >&2
+  status "FAILED: i-have-adhd install: $*"
   { mkdir -p "$C" && printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG"; } 2>/dev/null || true
 }
 
@@ -58,7 +64,7 @@ trap cleanup EXIT
 install_self() {
   dest="$C/installer"
   [ "$SRC_DIR" = "$(cd -- "$dest" 2>/dev/null && pwd -P)" ] && return 0
-  for f in install.sh hooks/always-on.sh commands/i-have-adhd-upgrade.md mods/adhd-indicator/.claude-plugin/plugin.json; do
+  for f in install.sh hooks/always-on.sh hooks/startup-status.sh commands/i-have-adhd-upgrade.md mods/adhd-indicator/.claude-plugin/plugin.json; do
     [ -f "$SRC_DIR/$f" ] || { err "$SRC_DIR/$f is missing; run install.sh from a complete checkout"; return 1; }
   done
   rm -rf "$dest.new" "$dest.old"
@@ -136,14 +142,16 @@ mode_review() {
 }
 
 update_settings() {
-  # $1 = settings.json, $2 = hook path, $3 = mod dir
-  python3 -I - "$1" "$2" "$3" <<'PY'
+  # $1 = settings.json, $2 = hook path, $3 = mod dir, $4 = status hook path
+  python3 -I - "$1" "$2" "$3" "$4" <<'PY'
 import json, os, shlex, shutil, sys, tempfile
 
-path, hook, mod = sys.argv[1], sys.argv[2], sys.argv[3]
+path, hook, mod, status_hook = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 cmd = "sh " + shlex.quote(hook)
+status_cmd = "sh " + shlex.quote(status_hook)
+CMDS = (cmd, status_cmd)
 # Hook commands from this installer and earlier layouts. Anything that ends this way is ours.
-HOOK_ENDS = ("/installer/hooks/always-on.sh", "/hooks/i-have-adhd-always-on.sh")
+HOOK_ENDS = ("/installer/hooks/always-on.sh", "/installer/hooks/startup-status.sh", "/hooks/i-have-adhd-always-on.sh")
 MOD_END = "/mods/adhd-indicator"
 
 def is_ours(c):
@@ -179,7 +187,7 @@ kept = []
 for e in ss:
     hs = e.get("hooks") if isinstance(e, dict) else None
     if isinstance(hs, list):
-        left = [h for h in hs if not (isinstance(h, dict) and is_ours(h.get("command")) and h["command"] != cmd)]
+        left = [h for h in hs if not (isinstance(h, dict) and is_ours(h.get("command")) and h["command"] not in CMDS)]
         if len(left) != len(hs):
             changed = True
             e["hooks"] = left
@@ -188,17 +196,18 @@ for e in ss:
     kept.append(e)
 ss[:] = kept
 
-found = any(
-    isinstance(e, dict) and isinstance(e.get("hooks"), list) and
-    any(isinstance(h, dict) and h.get("command") == cmd for h in e["hooks"])
-    for e in ss
-)
-if not found:
-    ss.append({
-        "matcher": "startup|resume|clear|compact",
-        "hooks": [{"type": "command", "command": cmd, "timeout": 30}],
-    })
-    changed = True
+for want, matcher in ((cmd, "startup|resume|clear|compact"), (status_cmd, "startup")):
+    found = any(
+        isinstance(e, dict) and isinstance(e.get("hooks"), list) and
+        any(isinstance(h, dict) and h.get("command") == want for h in e["hooks"])
+        for e in ss
+    )
+    if not found:
+        ss.append({
+            "matcher": matcher,
+            "hooks": [{"type": "command", "command": want, "timeout": 30}],
+        })
+        changed = True
 
 env = s.setdefault("env", {})
 if not isinstance(env, dict):
@@ -242,6 +251,7 @@ PY
 }
 
 install_all() {
+  rm -f "$C/.setup-status" 2>/dev/null
   command -v git >/dev/null 2>&1 || { err "git not found"; return 1; }
   command -v python3 >/dev/null 2>&1 || { err "python3 not found"; return 1; }
   is_sha "$PIN_SHA" || { err "pin must be a full 40-character lowercase hex sha, got: $PIN_SHA"; return 1; }
@@ -287,7 +297,7 @@ install_all() {
 
   touch "$C/.i-have-adhd-always" || { err "cannot create flag file"; return 1; }
 
-  update_settings "$C/settings.json" "$C/installer/hooks/always-on.sh" "$C/installer/mods/adhd-indicator" ||
+  update_settings "$C/settings.json" "$C/installer/hooks/always-on.sh" "$C/installer/mods/adhd-indicator" "$C/installer/hooks/startup-status.sh" ||
     { err "settings.json not updated (see message above); files are installed but not registered"; return 1; }
 
   # Old layout. Safe to remove now that settings.json points at the new paths.
@@ -297,6 +307,7 @@ install_all() {
   rmdir "$C/hooks" "$C/mods" 2>/dev/null
 
   printf 'i-have-adhd: installed commit %s into %s\n' "$PIN_SHA" "$C"
+  status "i-have-adhd: installed $(printf '%s' "$PIN_SHA" | cut -c1-7)"
 }
 
 case "${1:-install}" in
