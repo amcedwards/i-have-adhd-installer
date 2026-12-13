@@ -16,20 +16,19 @@ Cloud environment: attach this repo to the environment (Settings, Repositories),
 ## What it does
 
 1. Fetches the commit named by `PIN_SHA` in `install.sh` and checks that the commit matches.
-2. Swaps the skill into `~/.claude/skills/i-have-adhd` and records a sha256 of `SKILL.md`.
-3. Writes the hook to `~/.claude/hooks/i-have-adhd-always-on.sh`. The hook loads the ruleset only if
-   `SKILL.md` still matches the recorded checksum and is under 20,000 bytes.
-4. Registers the hook in `settings.json`. A `settings.json` that is not valid JSON is left untouched.
-5. Installs `/i-have-adhd-upgrade` and keeps a copy of the installer at `~/.claude/hooks/i-have-adhd-install.sh`.
-6. Copies `mods/adhd-indicator` to `~/.claude/mods/` and registers it in `settings.json` under `env.CLAUDE_CODE_PLUGIN_DIRS`.
+2. Swaps the skill into `~/.claude/skills/i-have-adhd` and records the commit in `~/.claude/.i-have-adhd-version`.
+3. Copies this checkout (`install.sh`, `hooks/`, `mods/`, `commands/`) to `~/.claude/installer`. The hook, the mod and the upgrade command run from there.
+4. Registers `installer/hooks/always-on.sh` in `settings.json`. The hook refuses to load a `SKILL.md` body over 20,000 bytes. A `settings.json` that is not valid JSON is left untouched. The first backup is kept as `settings.json.i-have-adhd.bak`.
+5. Installs `/i-have-adhd-upgrade` and registers `installer/mods/adhd-indicator` in `env.CLAUDE_CODE_PLUGIN_DIRS`.
+6. Removes entries and files from the older layout (`~/.claude/hooks/i-have-adhd-*`, `~/.claude/mods/adhd-indicator`).
 
-`hooks/always-on.sh` is a readable copy of the hook embedded in `install.sh`. Edit `install.sh`,
-then regenerate the copy. They must match.
+There is one copy of each file. The hook is `hooks/always-on.sh`, the shared helpers are `hooks/lib.sh`, the upgrade command is `commands/i-have-adhd-upgrade.md`.
+There is no checksum of `SKILL.md`: anyone who can edit it can also edit the hook and `settings.json`. Review changes with `review` before installing them.
 
 ## Update notices
 
 At session start the hook reads a cached upstream HEAD (refreshed in the background, at most daily).
-If it differs from the installed commit, you see one line suggesting `/i-have-adhd-upgrade`.
+If it differs from the installed commit, you see one line suggesting `/i-have-adhd-upgrade`. Each upstream commit is announced once (recorded in `~/.claude/.i-have-adhd-seen`).
 Only a validated 40-character sha is ever put in the notice.
 
 Turn the check off: `touch ~/.claude/.i-have-adhd-no-check`.
@@ -37,9 +36,9 @@ Turn the mode off: delete `~/.claude/.i-have-adhd-always`.
 
 ## Upgrade
 
-    sh ~/.claude/hooks/i-have-adhd-install.sh check
-    sh ~/.claude/hooks/i-have-adhd-install.sh review [sha]
-    sh ~/.claude/hooks/i-have-adhd-install.sh install <sha>
+    sh ~/.claude/installer/install.sh check
+    sh ~/.claude/installer/install.sh review [sha]
+    sh ~/.claude/installer/install.sh install <sha>
 
 Or run `/i-have-adhd-upgrade [sha]` in a session. It shows the diff, asks, then installs.
 Read the `SKILL.md` diff yourself: its text is injected into every session.
