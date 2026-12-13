@@ -21,6 +21,7 @@ Cloud environment: attach this repo to the environment (Settings, Repositories),
    `SKILL.md` still matches the recorded checksum and is under 20,000 bytes.
 4. Registers the hook in `settings.json`. A `settings.json` that is not valid JSON is left untouched.
 5. Installs `/i-have-adhd-upgrade` and keeps a copy of the installer at `~/.claude/hooks/i-have-adhd-install.sh`.
+6. Copies `mods/adhd-indicator` to `~/.claude/mods/` and registers it in `settings.json` under `env.CLAUDE_CODE_PLUGIN_DIRS`.
 
 `hooks/always-on.sh` is a readable copy of the hook embedded in `install.sh`. Edit `install.sh`,
 then regenerate the copy. They must match.

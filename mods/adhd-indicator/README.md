@@ -6,10 +6,10 @@ It shows while the flag file `~/.claude/.i-have-adhd-always` exists, and hides a
 
 ## Install
 
-Copy this folder to `~/.claude/dev-mods/<id>/adhd-indicator/`, or run Claude Code with `--plugin-dir mods/adhd-indicator`.
+`install.sh` copies it to `$CLAUDE_CONFIG_DIR/mods/adhd-indicator` (default `~/.claude/mods/adhd-indicator`) and adds that folder to `env.CLAUDE_CODE_PLUGIN_DIRS` in `settings.json`. By hand: run Claude Code with `--plugin-dir mods/adhd-indicator`.
 
 ## Limits
 
-- The flag path is hardcoded to `/root/.claude/.i-have-adhd-always`. Edit `FLAG` in `hooks/register.tsx` for another home directory.
+- The flag path is `$CLAUDE_CONFIG_DIR/.i-have-adhd-always`, falling back to `$HOME/.claude/.i-have-adhd-always`. The same rule the installer and hook use.
 - The desktop draws the chip in monospace, pinned to the right edge of the gutter. The API has no slot next to the model chip.
 - Tuning: `marginBottom` sets the vertical alignment (in fractions of a text row). Colors are the two hex values in the chip.

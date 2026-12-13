@@ -11,6 +11,8 @@
 #   - Embeds the hook (hooks/always-on.sh in this folder is the same text).
 #   - The hook checks upstream once a day (cached) and tells you when a newer commit exists.
 #   - Installs /i-have-adhd-upgrade, a command that reviews and installs a newer commit.
+#   - Installs the adhd-indicator mod from mods/ beside this script and registers it
+#     through env.CLAUDE_CODE_PLUGIN_DIRS in settings.json.
 #
 # Usage:
 #   install.sh                 install the pinned commit (default)
@@ -273,6 +275,23 @@ install_self() {
   return 0
 }
 
+install_mod() {
+  # Copies mods/adhd-indicator from the installer checkout to $C/mods and echoes
+  # the path. Prints nothing when this script has no mods/ beside it (for example
+  # the copy kept in $C/hooks, used by upgrades). Registration happens in
+  # update_settings through env.CLAUDE_CODE_PLUGIN_DIRS.
+  src="$(cd -- "$(dirname -- "$SELF")" 2>/dev/null && pwd -P)/mods/adhd-indicator"
+  [ -f "$src/.claude-plugin/plugin.json" ] || return 0
+  dest="$C/mods/adhd-indicator"
+  mkdir -p "$C/mods" || { err "cannot create $C/mods"; return 1; }
+  rm -rf "$dest.new" "$dest.old"
+  mkdir -p "$dest.new" && cp -R "$src/." "$dest.new/" || { err "copy of mod failed"; rm -rf "$dest.new"; return 1; }
+  [ -e "$dest" ] && mv "$dest" "$dest.old"
+  mv "$dest.new" "$dest" || { err "cannot move mod into place"; [ -e "$dest.old" ] && mv "$dest.old" "$dest"; return 1; }
+  rm -rf "$dest.old"
+  printf '%s\n' "$dest"
+}
+
 upstream_head() {
   out=$(GIT_TERMINAL_PROMPT=0 git ls-remote "$REPO_URL" HEAD 2>/dev/null) || return 1
   h=$(printf '%s' "$out" | awk 'NR == 1 { print $1 }')
@@ -330,11 +349,11 @@ mode_review() {
 }
 
 update_settings() {
-  # $1 = settings.json, $2 = hook path
-  python3 -I - "$1" "$2" <<'PY'
+  # $1 = settings.json, $2 = hook path, $3 = mod dir (optional)
+  python3 -I - "$1" "$2" "${3:-}" <<'PY'
 import json, os, shlex, shutil, sys, tempfile
 
-path, hook = sys.argv[1], sys.argv[2]
+path, hook, mod = sys.argv[1], sys.argv[2], sys.argv[3]
 cmd = "sh " + shlex.quote(hook)
 legacy = "sh " + hook  # what the original installer registered
 
@@ -382,6 +401,19 @@ if not found:
         "hooks": [{"type": "command", "command": cmd, "timeout": 30}],
     })
     changed = True
+
+if mod:
+    env = s.setdefault("env", {})
+    if not isinstance(env, dict):
+        die("'env' is not an object; left untouched")
+    cur = env.get("CLAUDE_CODE_PLUGIN_DIRS", "")
+    if not isinstance(cur, str):
+        die("env.CLAUDE_CODE_PLUGIN_DIRS is not a string; left untouched")
+    parts = [x for x in cur.split(os.pathsep) if x]
+    if mod not in parts:
+        parts.append(mod)
+        env["CLAUDE_CODE_PLUGIN_DIRS"] = os.pathsep.join(parts)
+        changed = True
 
 if not changed:
     sys.exit(0)
@@ -462,7 +494,9 @@ install_all() {
 
   touch "$C/.i-have-adhd-always" || { err "cannot create flag file"; return 1; }
 
-  update_settings "$C/settings.json" "$hook" ||
+  mod_dir=$(install_mod) || err "mod not installed; continuing without it"
+
+  update_settings "$C/settings.json" "$hook" "$mod_dir" ||
     { err "settings.json not updated (see message above); hook is installed but not registered"; return 1; }
 
   printf 'i-have-adhd: installed commit %s into %s\n' "$PIN_SHA" "$C"
