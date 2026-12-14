@@ -56,4 +56,4 @@ An in-session upgrade lasts until the container is rebuilt. To keep it, change `
 
 ## Mods
 
-`mods/adhd-indicator` is a Claude Code mod that shows when ADHD mode is on (desktop gutter chip, terminal status line). See its README.
+`mods/adhd-indicator` is a Claude Code mod that shows when ADHD mode is on (`⚡ ADHD` in the status line). See its README.

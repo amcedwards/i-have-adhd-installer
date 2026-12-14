@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 const FLAG_NAME = '.i-have-adhd-always'
-const LABEL = 'ADHD mode'
+const LABEL = '\u26A1 ADHD'
 const CACHE_MS = 2000
 // "stop adhd mode", "Normal mode.", "normal mode please". Nothing longer.
 const STOP = /^\s*(stop adhd mode|normal mode)\s*[.!]?\s*(please)?\s*[.!]?\s*$/i
@@ -41,9 +41,17 @@ async function isActive($: any): Promise<boolean> {
 }
 
 export const register: Register = on => {
+  // Pinned status text: shows on any surface that draws one (desktop included).
+  on('session.start', async ($, e, next) => {
+    if (await isActive($)) $.ui.status(LABEL)
+    return next(e)
+  })
 
   on('prompt.submit', ($, e, next) => {
-    if (STOP.test(e.text)) isOnForSession = false
+    if (STOP.test(e.text)) {
+      isOnForSession = false
+      $.ui.status(undefined)
+    }
     return next(e)
   })
 
@@ -53,19 +61,5 @@ export const register: Register = on => {
     const text = e.props.text
     const joined = text ? `${text} · ${LABEL}` : LABEL
     return next({ ...e, props: { ...e.props, text: joined } })
-  })
-
-  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.props.maxColumns < 9 || !(await isActive($))) return next(e)
-
-    const { Box, Text } = $.ui.resolve(e)
-
-    return (
-      <Box backgroundColor="#27345a" paddingX={1} alignItems="center" marginBottom={0.2}>
-        <Text color="#8db4ff" weight="semibold">
-          {'⚡ ADHD'}
-        </Text>
-      </Box>
-    )
   })
 }
