@@ -1,1 +1,1 @@
-{ "name": "adhd-indicator", "version": "0.2.0", "description": "Shows ADHD mode beside the prompt (desktop) or in the status line (terminal) when i-have-adhd is on" }
+{ "name": "adhd-indicator", "version": "0.3.0", "description": "Shows ⚡ ADHD in the status line when i-have-adhd is on" }
